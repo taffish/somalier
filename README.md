@@ -1,162 +1,30 @@
-# somalier
+# Somalier
 
-`somalier` packages [Somalier](https://github.com/brentp/somalier) for TAFFISH.
+Somalier compares genome sketches to check sample identity, estimate relatedness and flag possible contamination.
 
-Package identity:
+> If you use TAFFISH in your research, please [cite the TAFFISH paper](https://doi.org/10.1093/bioinformatics/btag825).
 
-- name: `somalier`
-- command: `taf-somalier`
-- kind: `tool`
-- version: `0.3.7-r1`
-- license: Apache-2.0 (packaging); MIT (upstream)
+**TAFFISH Tool** · `somalier` · `0.3.7-r1` · [Upstream](https://github.com/brentp/somalier) · [TAFFISH Hub](https://taffish.github.io/en/apps/somalier/0.3.7-r1/)
 
-## What This App Packages
-
-Somalier extracts compact genome sketches for sample identity, relatedness,
-pedigree, ancestry and contamination QC. The CLI remains upstream Somalier.
-The thin TAFFISH entry adds resource binds and ordinary-user output ownership,
-not a second command dispatcher.
-
-The fixed v0.3.7 source is built with Nim 2.2.4 and a complete dependency lock.
-This release fixes `find-sites` for population VCFs with nonstandard INFO
-field names. For example, `--AN-field COHORT_AN --AF-field COHORT_AF` writes
-those values into standard INFO/AN and INFO/AF; other per-record INFO fields
-are discarded. Existing sketches do not need conversion. hileup 0.1.0 retains the CIGAR-boundary fix. The narrow
-build-only patch still removes the unused legacy brentp/zip declaration that
-collides with Arraymancer's zip dependency. Separately, HTML templates embed
-checksum-pinned browser assets and license notices; calculations and upstream
-interaction code are unchanged. These adaptations are recorded in the image.
-A separate narrow presentation patch escapes HTML delimiter characters in
-JSON written into original reports. Labels such as `</script>` remain data;
-JSON round-tripping preserves their text. This fixes a reproduced upstream
-script-boundary injection without changing scientific calculations or output TSVs.
-The asset embedder preserves source-map-looking text inside JavaScript strings;
-only standalone source-map directives are stripped. This fixes the inherited
-AB_plot blank-page failure without replacing the upstream report implementation.
-
-## Scope
-
-All seven public commands are retained: extract, relate, ancestry, AB_plot,
-contamination, find-sites and pedrel. Source/entry-point/documentation inspection
-found static HTML result viewing, not a desktop/server GUI or optional GUI
-distribution. No noVNC, service, GPU, device, port or daemon is introduced.
-OpenBLAS provides CPU ancestry PCA/training; NimCUDA/OpenCL in the dependency
-graph do not imply a supported Somalier GPU interface.
-
-Production sites, genome FASTA, 1KG sketches and user data are not in the image.
-The 1KG label map and tiny test fixtures are bundled; neither is a pretrained
-ancestry model. Ancestry remains upstream's experimental feature and trains
-from the labeled sketches supplied for that run.
-
-## Container Contents
-
-- somalier and somalier-resources (explicit resource setup/verification)
-- HTSlib, OpenBLAS, Python standard library and curl for resource setup
-- /opt/somalier/share/ancestry-labels-1kg.tsv
-- /opt/somalier/share/doc/somalier/: provenance, lock, patch and HTML asset pins
-- /opt/somalier/share/licenses/: upstream, locked Nim/runtime and browser component licenses
-- /usr/share/doc/ and /usr/share/common-licenses/: Debian runtime copyright/license notices
-- /opt/somalier/share/testdata/: synthetic/upstream tiny fixtures, not references
-
-The compiler, Nimble download cache and development headers stay in the builder.
+**[Installation](#installation) · [Data and Databases](#data-and-databases) · [Quick Start](#quick-start) · [Usage](#usage) · [Inputs and Outputs](#inputs-and-outputs) · [Technical Details](#technical-details) · [Citation](#license-and-citation)**
 
 ## Installation
 
-Install TAFFISH and configure Docker, Podman, or Apptainer (native Linux).
-The wrapper examples below were validated with TAFFISH 0.11.0.
-Once this release is published and accepted into the Hub Index, refresh the
-index and install the exact package version:
+New to TAFFISH? [Install TAFFISH](https://github.com/taffish/taffish-docs/blob/main/en/quick-start.en.md#install-taffish) and prepare a supported container backend first.
+
+Container platforms: `linux/amd64`, `linux/arm64`.
 
 ```sh
 taf update
 taf install somalier 0.3.7-r1
-taf-somalier-v0.3.7-r1 --version
-taf-somalier-v0.3.7-r1 --help
 ```
 
-The versioned wrapper pins this release; `taf-somalier` is the convenient
-unversioned command used below. Installing the app does not install production
-sites, genome FASTA or 1KG sketches; prepare those separately as described in
-Resources, Databases, and Platform. Until Index acceptance, the installation
-command above is not an available Hub release.
+## Data and Databases
 
-## Usage
+<details>
+<summary>Resources, Databases, and Platform</summary>
 
-Use the explicit executable before Somalier subcommands:
-
-```sh
-taf-somalier -- --help
-taf-somalier somalier extract --help
-taf-somalier somalier extract --sites sites.hg38.vcf.gz --fasta GRCh38.fa \
-  --out-dir sketches sample.bam
-taf-somalier somalier relate --sites sites.hg38.vcf.gz --ped cohort.fam \
-  --output-prefix cohort sketches/*.somalier
-taf-somalier somalier contamination --sites sites.hg38.vcf.gz \
-  --output contamination sketches/*.somalier
-taf-somalier somalier AB_plot --sites sites.hg38.vcf.gz \
-  --output ab.html sketches/*.somalier
-```
-
-## Command Mode
-
-taf-somalier --help/--version are wrapper metadata. Somalier itself reports
-its version in --help, not --version. Bare subcommands can be interpreted as
-container executables; use taf-somalier somalier COMMAND, including after --.
-For many sketches, relate accepts a file ending in .list with one path per line.
-Use explicit sample prefixes to avoid sample-name collisions.
-
-Always pass the matching sites VCF to relate, including with a .list input:
-`taf-somalier somalier relate --sites sites.vcf.gz sketches.list`.
-Without --sites the upstream command warns and still reports alphabetical A/B
-counts, not correctly oriented REF/ALT homozygous counts. INFO/AF is required
-for CHARR. The sites must match the sketch's ordered autosomal/X/Y sites; 0.3.5
-rejects different bucket counts, but equal counts alone do not prove identity.
-Existing sketches need not be regenerated solely for this reporting fix;
-rerun relate with their matching sites. Do not mix RNA and genomic panels.
-
-TAFFISH 0.11 command mode needs literal inner quotes for a value containing
-spaces, e.g. `--out-dir '"output with spaces"'` or
-`--output-prefix '"report with spaces"'`. Plain shell quotes alone are lost at
-the automatic command layer. Resource bind physical paths still require safe
-no-space names; that restriction does not apply to these quoted analysis paths.
-
-## Inputs
-
-| Input | Requirement |
-| --- | --- |
-| BAM/CRAM | Coordinate-sorted, indexed; matching local FASTA and .fai |
-| VCF/BCF/GVCF | Indexed compressed calls; AD preferred, GT-only uses pseudo-depths |
-| sites VCF | Same assembly, chromosome naming and ordered sites as the reference/input |
-| .somalier | Consistent ordered sites across compared samples |
-| PED/FAM | Expected pedigree; optional for relate, required for pedrel |
-| labels TSV | Reference sample IDs and ancestry labels |
-
-Prefer BAM/CRAM or joint calls over single-sample VCF/GVCF when available.
-Prepare FASTA/indexes before read-only analysis; no reference download fallback
-is required when all local inputs are supplied. Custom references and population
-VCFs for find-sites are project inputs, not an app-managed global database.
-
-## Output Notes
-
-extract writes SAMPLE.somalier. relate writes PREFIX.samples.tsv,
-PREFIX.pairs.tsv, PREFIX.groups.tsv and PREFIX.html. contamination writes sample
-and pair TSVs. ancestry writes PREFIX.somalier-ancestry.tsv and .html. AB_plot
-writes its requested HTML. Existing names can be overwritten: use a new output
-directory/prefix for each run. Keep input paths/indexes and parent output
-directories visible inside the selected backend.
-
-For ancestry, OPENBLAS_NUM_THREADS controls CPU BLAS parallelism. Set it inside
-command mode, for example:
-```sh
-taf-somalier env OPENBLAS_NUM_THREADS=1 somalier ancestry --help
-```
-Other upstream environment controls (SOMALIER_SAMPLE_NAME,
-SOMALIER_ALLOWED_FILTERS, SOMALIER_REPORT_ALL_PAIRS, SOMALIER_AB_HOM_CUTOFF,
-SOMALIER_TARGET_AF, SOMALIER_SEED) likewise belong inside the container command/environment.
-
-## Resources, Databases, and Platform
-
-### Fixed 1KG ancestry reference
+#### Fixed 1KG ancestry reference
 
 The explicit resource ID 1kg-3479773 pins
 [Zenodo 3479773](https://doi.org/10.5281/zenodo.3479773), dataset v0.2.3:
@@ -211,7 +79,7 @@ The upstream guide recommends matching standard GRCh37/hg38 sites. RNA-focused
 sites are not interchangeable. Do not infer suitability for other organisms,
 panels or populations from the reference's availability.
 
-### Sites: authorized local input and sharing
+#### Sites: authorized local input and sharing
 
 The upstream [release](https://github.com/brentp/somalier/releases/tag/v0.3.7)
 links six fixed sites files. Their attachment pages and VCF headers do not
@@ -248,7 +116,7 @@ or silently falls back to another panel. Corresponding genomic sites across
 assemblies may be comparable after extraction, but the RNA set uses different
 coordinates; reference/contig naming must match during extraction.
 
-### Discovery and backend capability matrix
+#### Discovery and backend capability matrix
 
 Native platforms remain linux/amd64 and linux/arm64; neither is emulation.
 For a selected RESOURCE_ID, precedence is explicit RESOURCE_PATH, personal
@@ -289,7 +157,203 @@ then invoke the same analysis command. Docker/Podman VM file-sharing must expose
 the physical host path. Apptainer requires native Linux and site permissions.
 Application-required binds/UID args are in main.taf, not repeated global policy.
 
-## HTML and Network Boundary
+</details>
+
+## Quick Start
+
+Use indexed `sample.bam` and `GRCh38.fa` with matching sites. Reserve a fresh output directory.
+
+```sh
+taf-somalier-v0.3.7-r1 somalier extract --sites sites.hg38.vcf.gz --fasta GRCh38.fa  --out-dir sketches sample.bam
+```
+
+Find the sample sketch in `sketches/`.
+
+## Usage
+
+Use the explicit executable before Somalier subcommands:
+
+```sh
+taf-somalier -- --help
+taf-somalier somalier extract --help
+taf-somalier somalier extract --sites sites.hg38.vcf.gz --fasta GRCh38.fa \
+  --out-dir sketches sample.bam
+taf-somalier somalier relate --sites sites.hg38.vcf.gz --ped cohort.fam \
+  --output-prefix cohort sketches/*.somalier
+taf-somalier somalier contamination --sites sites.hg38.vcf.gz \
+  --output contamination sketches/*.somalier
+taf-somalier somalier AB_plot --sites sites.hg38.vcf.gz \
+  --output ab.html sketches/*.somalier
+```
+
+### Command Mode
+
+taf-somalier --help/--version are wrapper metadata. Somalier itself reports
+its version in --help, not --version. Bare subcommands can be interpreted as
+container executables; use taf-somalier somalier COMMAND, including after --.
+For many sketches, relate accepts a file ending in .list with one path per line.
+Use explicit sample prefixes to avoid sample-name collisions.
+
+Always pass the matching sites VCF to relate, including with a .list input:
+`taf-somalier somalier relate --sites sites.vcf.gz sketches.list`.
+Without --sites the upstream command warns and still reports alphabetical A/B
+counts, not correctly oriented REF/ALT homozygous counts. INFO/AF is required
+for CHARR. The sites must match the sketch's ordered autosomal/X/Y sites; 0.3.5
+rejects different bucket counts, but equal counts alone do not prove identity.
+Existing sketches need not be regenerated solely for this reporting fix;
+rerun relate with their matching sites. Do not mix RNA and genomic panels.
+
+TAFFISH 0.11 command mode needs literal inner quotes for a value containing
+spaces, e.g. `--out-dir '"output with spaces"'` or
+`--output-prefix '"report with spaces"'`. Plain shell quotes alone are lost at
+the automatic command layer. Resource bind physical paths still require safe
+no-space names; that restriction does not apply to these quoted analysis paths.
+
+### TAFFISH help
+
+```sh
+taf-somalier-v0.3.7-r1 --help
+```
+
+See [this release on TAFFISH Hub](https://taffish.github.io/en/apps/somalier/0.3.7-r1/) for the original help and, where available, structured guides, parameters and command previews.
+
+## Inputs and Outputs
+
+### Inputs
+
+| Input | Requirement |
+| --- | --- |
+| BAM/CRAM | Coordinate-sorted, indexed; matching local FASTA and .fai |
+| VCF/BCF/GVCF | Indexed compressed calls; AD preferred, GT-only uses pseudo-depths |
+| sites VCF | Same assembly, chromosome naming and ordered sites as the reference/input |
+| .somalier | Consistent ordered sites across compared samples |
+| PED/FAM | Expected pedigree; optional for relate, required for pedrel |
+| labels TSV | Reference sample IDs and ancestry labels |
+
+Prefer BAM/CRAM or joint calls over single-sample VCF/GVCF when available.
+Prepare FASTA/indexes before read-only analysis; no reference download fallback
+is required when all local inputs are supplied. Custom references and population
+VCFs for find-sites are project inputs, not an app-managed global database.
+
+### Output Notes
+
+extract writes SAMPLE.somalier. relate writes PREFIX.samples.tsv,
+PREFIX.pairs.tsv, PREFIX.groups.tsv and PREFIX.html. contamination writes sample
+and pair TSVs. ancestry writes PREFIX.somalier-ancestry.tsv and .html. AB_plot
+writes its requested HTML. Existing names can be overwritten: use a new output
+directory/prefix for each run. Keep input paths/indexes and parent output
+directories visible inside the selected backend.
+
+For ancestry, OPENBLAS_NUM_THREADS controls CPU BLAS parallelism. Set it inside
+command mode, for example:
+```sh
+taf-somalier env OPENBLAS_NUM_THREADS=1 somalier ancestry --help
+```
+Other upstream environment controls (SOMALIER_SAMPLE_NAME,
+SOMALIER_ALLOWED_FILTERS, SOMALIER_REPORT_ALL_PAIRS, SOMALIER_AB_HOM_CUTOFF,
+SOMALIER_TARGET_AF, SOMALIER_SEED) likewise belong inside the container command/environment.
+
+## Technical Details
+
+Release: [v0.3.7-r1](https://github.com/taffish/somalier/tree/v0.3.7-r1) · [Package manifest](https://github.com/taffish/somalier/blob/68deefafaab9f499803bb4afe63a6b78f9d0eeaa/taffish.toml) · Image: `ghcr.io/taffish/somalier:0.3.7-r1`
+
+<details>
+<summary>Package overview</summary>
+
+`somalier` packages [Somalier](https://github.com/brentp/somalier) for TAFFISH.
+
+Package identity:
+
+- name: `somalier`
+- command: `taf-somalier`
+- kind: `tool`
+- version: `0.3.7-r1`
+- license: Apache-2.0 (packaging); MIT (upstream)
+
+</details>
+
+<details>
+<summary>What This App Packages</summary>
+
+Somalier extracts compact genome sketches for sample identity, relatedness,
+pedigree, ancestry and contamination QC. The CLI remains upstream Somalier.
+The thin TAFFISH entry adds resource binds and ordinary-user output ownership,
+not a second command dispatcher.
+
+The fixed v0.3.7 source is built with Nim 2.2.4 and a complete dependency lock.
+This release fixes `find-sites` for population VCFs with nonstandard INFO
+field names. For example, `--AN-field COHORT_AN --AF-field COHORT_AF` writes
+those values into standard INFO/AN and INFO/AF; other per-record INFO fields
+are discarded. Existing sketches do not need conversion. hileup 0.1.0 retains the CIGAR-boundary fix. The narrow
+build-only patch still removes the unused legacy brentp/zip declaration that
+collides with Arraymancer's zip dependency. Separately, HTML templates embed
+checksum-pinned browser assets and license notices; calculations and upstream
+interaction code are unchanged. These adaptations are recorded in the image.
+A separate narrow presentation patch escapes HTML delimiter characters in
+JSON written into original reports. Labels such as `</script>` remain data;
+JSON round-tripping preserves their text. This fixes a reproduced upstream
+script-boundary injection without changing scientific calculations or output TSVs.
+The asset embedder preserves source-map-looking text inside JavaScript strings;
+only standalone source-map directives are stripped. This fixes the inherited
+AB_plot blank-page failure without replacing the upstream report implementation.
+
+</details>
+
+<details>
+<summary>Scope</summary>
+
+All seven public commands are retained: extract, relate, ancestry, AB_plot,
+contamination, find-sites and pedrel. Source/entry-point/documentation inspection
+found static HTML result viewing, not a desktop/server GUI or optional GUI
+distribution. No noVNC, service, GPU, device, port or daemon is introduced.
+OpenBLAS provides CPU ancestry PCA/training; NimCUDA/OpenCL in the dependency
+graph do not imply a supported Somalier GPU interface.
+
+Production sites, genome FASTA, 1KG sketches and user data are not in the image.
+The 1KG label map and tiny test fixtures are bundled; neither is a pretrained
+ancestry model. Ancestry remains upstream's experimental feature and trains
+from the labeled sketches supplied for that run.
+
+</details>
+
+<details>
+<summary>Container Contents</summary>
+
+- somalier and somalier-resources (explicit resource setup/verification)
+- HTSlib, OpenBLAS, Python standard library and curl for resource setup
+- /opt/somalier/share/ancestry-labels-1kg.tsv
+- /opt/somalier/share/doc/somalier/: provenance, lock, patch and HTML asset pins
+- /opt/somalier/share/licenses/: upstream, locked Nim/runtime and browser component licenses
+- /usr/share/doc/ and /usr/share/common-licenses/: Debian runtime copyright/license notices
+- /opt/somalier/share/testdata/: synthetic/upstream tiny fixtures, not references
+
+The compiler, Nimble download cache and development headers stay in the builder.
+
+</details>
+
+<details>
+<summary>Installation notes and alternatives</summary>
+
+Install TAFFISH and configure Docker, Podman, or Apptainer (native Linux).
+The wrapper examples below were validated with TAFFISH 0.11.0.
+Refresh the Hub Index and install the exact package version:
+
+```sh
+taf update
+taf install somalier 0.3.7-r1
+taf-somalier-v0.3.7-r1 --version
+taf-somalier-v0.3.7-r1 --help
+```
+
+The versioned wrapper pins this release; `taf-somalier` is the convenient
+unversioned command used below. Installing the app does not install production
+sites, genome FASTA or 1KG sketches; prepare those separately as described in
+Resources, Databases, and Platform.
+
+</details>
+
+<details>
+<summary>HTML and Network Boundary</summary>
 
 relate, ancestry and AB_plot emit single-file interactive HTML with inline,
 versioned Plotly, jQuery, Bootstrap and Selectize where needed. Old
@@ -300,21 +364,10 @@ in your host browser. Citation links require networking only if deliberately
 clicked. Reports contain sample identifiers and scientific metadata; share only
 with authorized readers. TSVs remain independent of the browser.
 
-## Boundaries and Troubleshooting
+</details>
 
-- Wrong FASTA/sites assembly: correct reference and indexes; the runtime reports the
-  mismatch locus. Do not suppress the check to make an extraction pass.
-- Missing 1KG reference: run explicit setup or provide labeled local sketches;
-  ancestry never downloads a model automatically.
-- Missing shared resource: choose the exact prepared RESOURCE_PATH or inspect
-  somalier-resources verify. No silent fallback or resource writes on analysis.
-- Failed download/cache verification: preserve the diagnostic, inspect the named
-  cache file and source; no automatic checksum bypass.
-- Reports overwrite their requested filenames; use fresh prefixes.
-- Ancestry needs sufficient diverse labeled samples and consistent site order.
-  Tiny packaging tests are not accuracy, clinical or population validation.
-
-## Testing
+<details>
+<summary>Testing</summary>
 
 The build installs the official source and checks provenance, files and notices.
 CLI, permission, resource and HTML behavior are tested on the final native
@@ -334,7 +387,29 @@ The reference database is not part of either image.
 Base images and the source, Nim dependencies and report assets are pinned.
 Debian package availability may change; do not substitute unverified inputs.
 
+</details>
+
+## Troubleshooting
+
+### Boundaries and Troubleshooting
+
+- Wrong FASTA/sites assembly: correct reference and indexes; the runtime reports the
+  mismatch locus. Do not suppress the check to make an extraction pass.
+- Missing 1KG reference: run explicit setup or provide labeled local sketches;
+  ancestry never downloads a model automatically.
+- Missing shared resource: choose the exact prepared RESOURCE_PATH or inspect
+  somalier-resources verify. No silent fallback or resource writes on analysis.
+- Failed download/cache verification: preserve the diagnostic, inspect the named
+  cache file and source; no automatic checksum bypass.
+- Reports overwrite their requested filenames; use fresh prefixes.
+- Ancestry needs sufficient diverse labeled samples and consistent site order.
+  Tiny packaging tests are not accuracy, clinical or population validation.
+
 ## License and Citation
+
+TAFFISH packaging: `Apache-2.0`.
+
+Upstream license information: MIT.
 
 TAFFISH packaging: Apache-2.0. Somalier: MIT; hileup: Apache-2.0 (the pinned
 source LICENSE, correcting the earlier MIT description). Locked Nim dependencies,
@@ -348,3 +423,7 @@ component notices). Resource permissions are separate, as described above.
 Cite [Pedersen et al., Genome Medicine 2020;12:62](https://doi.org/10.1186/s13073-020-00761-2)
 for Somalier and [Zenodo 3479773](https://doi.org/10.5281/zenodo.3479773) when
 using the 1KG sketches.
+
+### Citing TAFFISH
+
+Han K et al. [TAFFISH: shell-native command-level reproducibility for bioinformatics](https://doi.org/10.1093/bioinformatics/btag825). *Bioinformatics*. 2026;42(12):btag825.
