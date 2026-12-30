@@ -8,6 +8,10 @@ Somalier compares genome sketches to check sample identity, estimate relatedness
 
 **[Installation](#installation) · [Data and Databases](#data-and-databases) · [Quick Start](#quick-start) · [Usage](#usage) · [Inputs and Outputs](#inputs-and-outputs) · [Technical Details](#technical-details) · [Citation](#license-and-citation)**
 
+## What's Included
+
+Somalier 0.3.7 provides `somalier` for compact sample sketches, relatedness checks and static reports. The `somalier-resources` helper can download the fixed 1000 Genomes ancestry reference or import authorized local sites files. When `--sites` is omitted, `relate` warns and reports homozygous counts for alphabetically ordered alleles A and B. A file with an incompatible site count can be rejected.
+
 ## Installation
 
 New to TAFFISH? [Install TAFFISH](https://github.com/taffish/taffish-docs/blob/main/en/quick-start.en.md#install-taffish) and prepare a supported container backend first.
